@@ -1,138 +1,109 @@
--- Project Gumball / UE: startup compatibility and Discord reporting.
--- NOTE: client-side webhook URLs can be extracted. Prefer a server-side relay for public distribution.
-print("(Project - Gumball) Script: UE")
-print("Discord: https://discord.gg/projectgumball")
-print("Owner Social: https://haunt.gg/gu9mball")
+print("(Project - Gumball) Script : UE")
 
--- This is intentionally self-contained: it does not rewrite the protected UE modules.
-do
-    local env = (type(getgenv) == "function" and getgenv()) or _G
-    local okConn, existingConn = pcall(function() return env.__ProjectGumballUEErrorConnection end)
-    if okConn and existingConn then
-        pcall(function() existingConn:Disconnect() end)
-    end
+-- HERE_CHANGE_SCRIPT_NAME
+local SCRIPT_NAME = "UE"
 
-    local ERROR_URL = "https://discord.com/api/webhooks/1570433638581936232/UndnREmAdvgKo1NrJzQ2IwPTi8ZkKDWTimH2NM-HgJAXQ_oRDaUnsp76F1qDK0Weq1Fb"
-    local USER_URL = "https://discord.com/api/webhooks/1570445108388823083/H_P15qIRgLlGAIuNP-qiXoIvMh4MytjJK2Tt1MNECAPEAWOshp-JrnbiC_2pJVK3Jgqq"
-    local HttpService = game:GetService("HttpService")
-    local Players = game:GetService("Players")
-    local LogService = game:GetService("LogService")
-    local requestFn = (syn and syn.request) or http_request or request
-        or (http and http.request) or (fluxus and fluxus.request)
-    local recent = {}
-    local pending = 0
-    local reportedLoaded = false
-    local originalGeneration = env.__UEDEOBF_GENERATION
+-- HERE_CHANGE_BOT_NAME
+local BOT_NAME = "Scripts Users"
 
-    local function scrub(input)
-        local message = tostring(input or "")
-        message = message:gsub("https?://[^%s]*discord%.com/api/webhooks/[^%s]+", "[WEBHOOK REDACTED]")
-        message = message:gsub("https?://[^%s]*discordapp%.com/api/webhooks/[^%s]+", "[WEBHOOK REDACTED]")
-        message = message:gsub("[Ss]cript[_%-]?[Kk]ey%s*=%s*[^%s]+", "script_key=[REDACTED]")
-        message = message:gsub("[Tt]oken%s*[:=]%s*[^%s]+", "token=[REDACTED]")
-        message = message:gsub("[Cc]ookie%s*[:=]%s*[^%s]+", "cookie=[REDACTED]")
-        message = message:gsub("[Pp]assword%s*[:=]%s*[^%s]+", "password=[REDACTED]")
-        return message:sub(1, 1300)
-    end
+-- HERE_CHANGE_WEBHOOK
+local WEBHOOK_URL = "https://discord.com/api/webhooks/1581824232814284840/cloZBGke8b_FuWouMViOTvUiIRYeXCsxkLWAAJShDSwGDdYtFmfCmrgatPMTdY5xO7xs"
 
-    local function accountFields()
-        local player = Players.LocalPlayer
-        return {
-            {name = "Script", value = "UE / Fake Enhancements", inline = false},
-            {name = "Roblox Username", value = player and tostring(player.Name):sub(1, 90) or "Unavailable", inline = true},
-            {name = "Display Name", value = player and tostring(player.DisplayName):sub(1, 90) or "Unavailable", inline = true},
-            {name = "User ID", value = player and tostring(player.UserId) or "Unavailable", inline = true},
-            {name = "Place ID", value = tostring(game.PlaceId), inline = true},
-        }
-    end
+local REPORTING_ENABLED = true
 
-    local function transmit(url, title, color, fields)
-        if type(requestFn) ~= "function" then return false end
-        task.spawn(function()
-            pcall(function()
-                local payload = HttpService:JSONEncode({
-                    username = "Project Gumball - UE",
-                    allowed_mentions = {parse = {}},
-                    embeds = {{title = title, color = color, fields = fields,
-                        timestamp = os.date("!%Y-%m-%dT%H:%M:%SZ")}},
-                })
-                requestFn({Url = url, Method = "POST",
-                    Headers = {["Content-Type"] = "application/json"}, Body = payload})
-            end)
-        end)
-        return true
-    end
-
-    local function reportError(message, location)
-        if pending >= 5 then return false end
-        local clean = scrub(message)
-        local key = clean:sub(1, 220)
-        local now = os.clock()
-        if recent[key] and now - recent[key] < 90 then return false end
-        recent[key] = now
-        pending += 1
-        task.spawn(function()
-            local ok = pcall(function()
-                local fields = accountFields()
-                fields[#fields + 1] = {name = "Location", value = scrub(location or "UE runtime"):sub(1, 160), inline = false}
-                fields[#fields + 1] = {name = "Error", value = clean, inline = false}
-                transmit(ERROR_URL, "Project Gumball - UE Error", 15158332, fields)
-            end)
-            pending -= 1
-        end)
-        return true
-    end
-
-    local function reportLoaded()
-        if reportedLoaded then return end
-        reportedLoaded = true
-        local fields = accountFields()
-        fields[#fields + 1] = {name = "Event", value = "Script Loaded", inline = false}
-        transmit(USER_URL, "Project Gumball - UE User Report", 3066993, fields)
-    end
-
-    env.GumballUEReportError = reportError
-    env.GumballUEReportLoaded = reportLoaded
-    env.__ProjectGumballUEEntryFinished = false
-    env.__ProjectGumballUEEntryFailed = false
-    local okListener, connection = pcall(function()
-        return LogService.MessageOut:Connect(function(message, messageType)
-            if messageType ~= Enum.MessageType.MessageError then return end
-            local body = tostring(message)
-            if body:find("UE", 1, true) or body:find("Fake Enhancements", 1, true)
-                or body:find("Luarmor", 1, true) or body:find("luarmor", 1, true)
-                or body:find("Script '', Line", 1, true) then
-                reportError(body, "Roblox LogService")
-            end
-        end)
-    end)
-    env.__ProjectGumballUEErrorConnection = okListener and connection or nil
-
-    -- UE_LOADED is raised by the original protected loader; require a NEW runtime
-    -- generation so a stale loaded flag cannot generate a false success report.
-    task.spawn(function()
-        local t0 = os.clock()
-        while os.clock() - t0 < 120 do
-            if env.__ProjectGumballUEEntryFailed then return end
-            if env.UE_LOADED == true and env.__UEDEOBF_GENERATION ~= nil
-                and env.__UEDEOBF_GENERATION ~= originalGeneration then
-                reportLoaded()
-                return
-            end
-            task.wait(0.5)
-        end
-        -- A missing success signal is not treated as a successful load.
-    end)
-
-    -- Some executors omit cloneref. The original source calls it without a guard
-    -- in startup branches; the identity fallback avoids calling nil there.
-    if type(cloneref) ~= "function" then
-        local identityCloneRef = function(object) return object end
-        pcall(function() getfenv().cloneref = identityCloneRef end)
-    end
+if not REPORTING_ENABLED then
+    return
 end
 
--- Hello from milkyboy
+local Players = game:GetService("Players")
+local HttpService = game:GetService("HttpService")
+
+local env = (getgenv and getgenv()) or _G
+local player = Players.LocalPlayer
+
+if not player or WEBHOOK_URL == ""
+    or WEBHOOK_URL == "HERE_CHANGE_WEBHOOK" then
+    return
+end
+
+local requestFunction =
+    env.request
+    or env.http_request
+    or (env.syn and env.syn.request)
+
+if type(requestFunction) ~= "function" then
+    return
+end
+
+-- Mask Roblox display name
+local function maskName(name)
+    local length = utf8.len(name)
+
+    if not length then
+        return "*"
+    elseif length == 1 then
+        return "*"
+    elseif length == 2 then
+        return name:sub(1, utf8.offset(name, 2) - 1) .. "*"
+    end
+
+    local firstEnd = utf8.offset(name, 2) - 1
+    local lastStart = utf8.offset(name, -1)
+
+    return name:sub(1, firstEnd)
+        .. string.rep("*", length - 2)
+        .. name:sub(lastStart)
+end
+
+local timestamp = os.time()
+
+local payload = {
+    username = BOT_NAME,
+
+    embeds = {{
+        title = "PROJECT GUMBALL",
+
+        description = "**FeedBack**",
+
+        color = 8190344,
+
+        fields = {
+            {
+                name = "PLAYER",
+                value = "**" .. maskName(player.DisplayName) .. "**",
+                inline = true
+            },
+            {
+                name = "SCRIPT",
+                value = "**" .. SCRIPT_NAME .. "**",
+                inline = true
+            }
+        },
+
+        footer = {
+            text = "Project Gumball • Last Used"
+        },
+
+        timestamp = os.date(
+            "!%Y-%m-%dT%H:%M:%SZ",
+            timestamp
+        )
+    }}
+}
+
+task.spawn(function()
+    pcall(function()
+        requestFunction({
+            Url = WEBHOOK_URL,
+            Method = "POST",
+            Headers = {
+                ["Content-Type"] = "application/json"
+            },
+            Body = HttpService:JSONEncode(payload)
+        })
+    end)
+end)
+
 
 if not game:IsLoaded() then
     game.Loaded:Wait();
