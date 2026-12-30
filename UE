@@ -1,7 +1,15 @@
-print("(Project - Gumball) Script : UE")
+
+print("(Project - Gumball) Script : Unnamed")
+
+--[[
+    PROJECT GUMBALL
+    Script Usage Reporter
+
+    Reporting must be disclosed to script users.
+]]
 
 -- HERE_CHANGE_SCRIPT_NAME
-local SCRIPT_NAME = "UE"
+local SCRIPT_NAME = "Kicia"
 
 -- HERE_CHANGE_BOT_NAME
 local BOT_NAME = "Scripts Users"
@@ -40,18 +48,18 @@ local function maskName(name)
     local length = utf8.len(name)
 
     if not length then
-        return "*"
-    elseif length == 1 then
-        return "*"
-    elseif length == 2 then
-        return name:sub(1, utf8.offset(name, 2) - 1) .. "*"
+        return "#"
+    end
+
+    if length <= 2 then
+        return name
     end
 
     local firstEnd = utf8.offset(name, 2) - 1
     local lastStart = utf8.offset(name, -1)
 
     return name:sub(1, firstEnd)
-        .. string.rep("*", length - 2)
+        .. string.rep("#", length - 2)
         .. name:sub(lastStart)
 end
 
@@ -104,6 +112,7 @@ task.spawn(function()
     end)
 end)
 
+-- discord notify
 
 if not game:IsLoaded() then
     game.Loaded:Wait();
